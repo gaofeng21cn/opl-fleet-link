@@ -29,7 +29,7 @@
       "match": "tag",
       "channel": {
         "kind": "github_release",
-        "asset_pattern": "OPL-Link\\.dmg"
+        "asset_pattern": "OPL-Fleet-Link\\.dmg"
       }
     },
     {
