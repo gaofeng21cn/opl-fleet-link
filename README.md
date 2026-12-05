@@ -1,78 +1,61 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/opl-link-logo-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/opl-link-logo.png" />
-    <img src="assets/branding/opl-link-logo.png" alt="OPL Fleet Link logo" width="120" />
-  </picture>
-</p>
+# OPL Fleet Link
 
-<p align="center">
-  <a href="./README.md"><strong>English</strong></a> | <a href="./README.zh-CN.md">中文</a>
-</p>
+<p><strong>English</strong> | <a href="./README.zh-CN.md">中文</a></p>
 
-<h1 align="center">OPL Fleet Link</h1>
+Computer-side multi-Harness remote host (`host/` / `opl-link-host`) and native macOS menu bar companion (`Sources/OPLFleetLinkMenuBar` / `OPL Fleet Link.app`), pairing end-to-end encrypted (`Noise_IK_25519_ChaChaPoly_SHA256`) with **[OPL Link](https://github.com/gaofeng21cn/opl-link)** on iPhone, iPad, Android, and Web (`remote.medopl.com`).
 
-<p align="center"><strong>Computer-side multi-Harness E2EE remote host and macOS menu bar companion for One Person Lab</strong></p>
-<p align="center">Pairs with <strong>OPL Link</strong> on iPhone, iPad, Android, and Web · Pinned Noise IK encryption · Adaptive OPL Fleet Bridge menu bar</p>
+## Architecture & Ecosystem Role
 
-**OPL Fleet Link** (`gaofeng21cn/opl-fleet-link`) is the computer-side communication station of the OPL Fleet suite. Extracted from [`opl-link`](https://github.com/gaofeng21cn/opl-link) starting in `v0.3.0`, it bundles the cross-platform Node.js **`opl-link-host`** daemon (`host/`) and the native macOS menu bar app **`OPL Fleet Link.app`** (`Sources/OPLFleetLinkMenuBar`), exposing your local **Codex**, **Claude Code**, **Antigravity**, and **One Person Lab App** sessions over end-to-end encrypted channels to **OPL Link** mobile and browser clients.
+Within the three-repository OPL Link topology, `opl-fleet-link` owns all **computer-side** execution routing and desktop status bar controls:
 
-## Repository Boundaries
+| Component | Path | Responsibility |
+| :--- | :--- | :--- |
+| **Multi-Harness Remote Daemon (`opl-link-host`)** | `host/` | Cross-platform Node.js 24+ background host multiplexing local **Codex** (`codex app-server`), **Claude Code** (`~/.claude/projects` + `claude -p`), **Antigravity CLI** (`agy acp --stdio`), **Antigravity Desktop 2.0** (read-only transcript tail), and optional ACP harnesses over WebRTC DataChannel / TURN / WSS Relay (`opl_link_studio_wire.v2` slim projection, `gzip`, pagination, and chunked file transfer). |
+| **macOS Menu Bar & Fleet Bridge Companion** | `Sources/OPLFleetLinkMenuBar/` | Native SwiftPM + AppKit (`NSStatusItem`) companion (`priority = 60` on `OPLFleetBridgeKit` slot `link.json`) with Sparkle 2 Ed25519 signed updates. Runs standalone when installed alone, cooperates cleanly with `One Person Lab App` (`opl-app-bridge.sock`), and yields its menu bar icon into the unified **OPL Fleet Bridge** popover (`手机远控` tab) whenever `OPL Fleet Host` (`100`) or `OPL Fleet Agent` (`80`) is active on the same Mac. |
 
-| Repository | Role | Platforms |
-| --- | --- | --- |
-| **[`opl-fleet-link`](https://github.com/gaofeng21cn/opl-fleet-link)** (this repo) | Computer-side multi-Harness E2EE host (`host/`) and macOS menu bar companion (`OPL Fleet Link.app`, Fleet Bridge slot `link.json`, priority `60`) | macOS 13.5+ (Universal), Linux (`host/` Node.js 24+) |
-| **[`opl-link`](https://github.com/gaofeng21cn/opl-link)** | Native iPhone/iPad client (`OPLLink.xcodeproj`), Cloud Web PWA (`web/`), and zero-knowledge Relay + TURN (`service/`) | iOS / iPadOS 17+, Web, Docker OCI |
-| **[`opl-link-android`](https://github.com/gaofeng21cn/opl-link-android)** | Native Android client (`base`) with optional on-device embedded host (`localHost`) | Android |
+State and credentials remain isolated on the host under `~/.opl-link-host` (`0700`/`0600`), retaining LaunchAgent `com.onepersonlab.link-host` so existing paired mobile devices continue seamlessly across upgrades.
 
-## Quick Start
+## Installation
 
-### Option 1: macOS Menu Bar Companion (Recommended)
+### macOS (`macOS 13.5+`, Universal Apple Silicon & Intel)
 
-`OPL Fleet Link.app` is a signed and notarized universal (`arm64` + `x86_64`) macOS 13.5+ menu bar app that embeds the Node.js 24 runtime, manages the `com.onepersonlab.link-host` LaunchAgent, and participates in `OPLFleetBridgeKit` single-icon leader election:
+```bash
+brew tap gaofeng21cn/one-person-lab
+brew install --cask opl-fleet-link
+open -a "OPL Fleet Link"
+```
 
-1. **Option A (Homebrew, recommended)**:
+Or download the signed & notarized [`OPL-Fleet-Link.dmg`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg) and verify against `OPL-Fleet-Link.dmg.sha256`.
 
-   ```sh
-   brew tap gaofeng21cn/one-person-lab
-   brew install --cask opl-fleet-link
-   open -a "OPL Fleet Link"
-   ```
+### Headless Linux / Server CLI (`Node.js 24+`)
 
-2. **Option B (fixed direct DMG)**: download [`OPL-Fleet-Link.dmg`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg) and [`OPL-Fleet-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg.sha256), verify with `shasum -a 256 -c OPL-Fleet-Link.dmg.sha256`, and drag **`OPL Fleet Link.app`** into `/Applications`.
-
-### Option 2: Headless Linux / Server CLI (`host/`)
-
-For Linux workstations, GPU nodes, or headless servers with Node.js 24+:
-
-```sh
+```bash
+git clone https://github.com/gaofeng21cn/opl-fleet-link.git
+cd opl-fleet-link
 npm ci --prefix host --ignore-scripts
 npm run build --prefix host
 
-# Inspect detected local Harnesses (Codex / Claude Code / Antigravity)
 node host/dist/cli.js status --json
-
-# Run in foreground or install as a user service (LaunchAgent / systemd --user)
 node host/dist/cli.js start
 node host/dist/cli.js service install
-
-# Print a 120-second one-time pairing QR code and Noise fingerprint
 node host/dist/cli.js pair
 ```
 
-### Option 3: Build `OPL Fleet Link.app` from Source on macOS
+## Development & Verification
 
-```sh
+```bash
+# Node.js multi-Harness host checks & unit tests
+npm ci --prefix host --ignore-scripts
+npm run check --prefix host
+npm test --prefix host
+
+# Swift menu bar & Fleet Bridge slot unit tests
 swift test
-./Tests/sparkle-updater-contract.test.sh
+
+# Build self-contained universal OPL Fleet Link.app
 ./scripts/build-macos-app.sh --bundle-node auto
 ```
 
-## Adaptive OPL Fleet Bridge Integration
+## License
 
-- **Standalone mode**: When installed on its own, `OPL Fleet Link.app` displays its dedicated menu bar icon with one-click OPL account login, 120-second pairing QR codes, per-Harness toggles, and Sparkle 2 updates.
-- **Unified Fleet Bridge mode**: When running alongside [`OPL Fleet Host`](https://github.com/gaofeng21cn/opl-fleet-host) (`priority = 100`) or [`OPL Fleet Agent`](https://github.com/gaofeng21cn/opl-fleet-agent) (`priority = 80`), `OPL Fleet Link` (`priority = 60`) publishes `~/.local/state/opl-fleet/bridge/slots/link.json` (`0600`) and automatically yields its duplicate menu bar icon into the unified **OPL Fleet Bridge** popover (`Link & Workbench` tab), reclaiming the menu bar icon within 2–3 seconds if higher-priority bridge peers exit.
-
-## Security & License
-
-All client sessions authenticate and encrypt end-to-end with pinned `Noise_IK_25519_ChaChaPoly_SHA256` keys before any conversation list, approval, or file chunk leaves your machine. Licensed under [Apache-2.0](LICENSE); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache-2.0](LICENSE). Upstream attributions in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

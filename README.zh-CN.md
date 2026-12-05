@@ -1,78 +1,61 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/branding/opl-link-logo-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="assets/branding/opl-link-logo.png" />
-    <img src="assets/branding/opl-link-logo.png" alt="OPL Fleet Link logo" width="120" />
-  </picture>
-</p>
+# OPL Fleet Link
 
-<p align="center">
-  <a href="./README.md">English</a> | <a href="./README.zh-CN.md"><strong>中文</strong></a>
-</p>
+<p><a href="./README.md">English</a> | <strong>中文</strong></p>
 
-<h1 align="center">OPL Fleet Link</h1>
+电脑端多智能体远程宿主守护进程（`host/` / `opl-link-host`）与原生 macOS 菜单栏伴侣（`Sources/OPLFleetLinkMenuBar` / `OPL Fleet Link.app`），通过端到端加密协议（`Noise_IK_25519_ChaChaPoly_SHA256`）与 iPhone、iPad、Android 及网页端（`remote.medopl.com`）的 **[OPL Link](https://github.com/gaofeng21cn/opl-link)** 安全配对与协同。
 
-<p align="center"><strong>One Person Lab 电脑端多引擎端到端加密远程宿主与 macOS 舰桥菜单栏伴侣</strong></p>
-<p align="center">与 iPhone、iPad、Android 及 Web 端 <strong>OPL Link</strong> 配对互通 · Noise IK 端到端加密 · 自适应合体状态栏</p>
+## 架构定位与职责边界
 
-**OPL Fleet Link**（`gaofeng21cn/opl-fleet-link`）是 OPL Fleet 桌面舰队套件中的「电脑端节点通信站」。自 `v0.3.0` 起从 [`opl-link`](https://github.com/gaofeng21cn/opl-link) 独立拆仓，专职承载跨平台 Node.js 远程宿主 **`opl-link-host`**（`host/`）与原生 macOS 菜单栏伴侣 **`OPL Fleet Link.app`**（`Sources/OPLFleetLinkMenuBar`），将本机的 **Codex**、**Claude Code**、**Antigravity** 与 **One Person Lab App** 会话通过端到端加密通道安全暴露给手机与浏览器端 **OPL Link**。
+在 OPL Link 三仓协同拓扑中，`opl-fleet-link` 专职承载全部**电脑端（Computer-side）**执行路由与桌面状态栏控制：
 
-## 三仓职责边界
+| 组件 | 路径 | 核心职责 |
+| :--- | :--- | :--- |
+| **多 Harness 远程宿主守护进程（`opl-link-host`）** | `host/` | 跨平台 Node.js 24+ 后台守护进程，统一复用本机 **Codex**（`codex app-server`）、**Claude Code**（`~/.claude/projects` + `claude -p`）、**Antigravity CLI**（`agy acp --stdio`）、**Antigravity Desktop 2.0**（只读会话记录追踪）及可选 ACP 智能体，基于 WebRTC DataChannel / TURN / WSS Relay 提供 `opl_link_studio_wire.v2` 精简投影、`gzip` 压缩、分页拉取与分块文件传输。 |
+| **macOS 菜单栏与统一舰桥伴侣** | `Sources/OPLFleetLinkMenuBar/` | 原生 SwiftPM + AppKit（`NSStatusItem`）菜单栏应用（接入 `OPLFleetBridgeKit` 槽位 `link.json`，选主权重 `60`），内置 Sparkle 2 Ed25519 签名热更新。单装时独立常驻状态栏，与 `One Person Lab App`（`opl-app-bridge.sock`）平滑协作；当同机运行 `OPL Fleet Host`（权重 `100`）或 `OPL Fleet Agent`（权重 `80`）时自动收敛自身图标，并入统一 **OPL Fleet Bridge** 弹窗的 `手机远控` 标签页。 |
 
-| 仓库 | 核心职责 | 适用平台 |
-| --- | --- | --- |
-| **[`opl-fleet-link`](https://github.com/gaofeng21cn/opl-fleet-link)**（本仓） | 电脑端多 Harness 加密远程宿主（`host/`）与 macOS 菜单栏伴侣（`OPL Fleet Link.app`，舰桥槽位 `link.json`，选主权重 `60`） | macOS 13.5+（Universal 通用架构）、Linux（`host/` Node.js 24+） |
-| **[`opl-link`](https://github.com/gaofeng21cn/opl-link)** | iPhone / iPad 原生客户端（`OPLLink.xcodeproj`）、Web 云工作台（`web/`）与零知识加密中继服务（`service/`） | iOS / iPadOS 17+、Web、Docker OCI |
-| **[`opl-link-android`](https://github.com/gaofeng21cn/opl-link-android)** | Android 原生客户端（`base`）与可选手机本地内嵌节点（`localHost`） | Android |
+宿主状态与配对密钥隔离保存在本机 `~/.opl-link-host`（权限 `0700`/`0600`），沿用 LaunchAgent 标识符 `com.onepersonlab.link-host`，确保已配对移动设备跨版本无感续接。
 
-## 快速开始与初次安装
+## 安装方式
 
-### 方式一：macOS 菜单栏伴侣（推荐，零命令行）
+### macOS（`macOS 13.5+`，Apple Silicon 与 Intel 通用包）
 
-`OPL Fleet Link.app` 支持 Apple Silicon 与 Intel 通用架构（macOS 13.5+），已通过 Apple 签名公证，内置 Node.js 24 运行时，自动托管 `com.onepersonlab.link-host` 后台服务，并支持 `OPLFleetBridgeKit` 单图标自动礼让合体：
+```bash
+brew tap gaofeng21cn/one-person-lab
+brew install --cask opl-fleet-link
+open -a "OPL Fleet Link"
+```
 
-1. **方式 A（Homebrew，推荐）**：
+也可直接下载经 Apple Developer ID 签名与公证的 [`OPL-Fleet-Link.dmg`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg)，并对照 `OPL-Fleet-Link.dmg.sha256` 校验完整性。
 
-   ```sh
-   brew tap gaofeng21cn/one-person-lab
-   brew install --cask opl-fleet-link
-   open -a "OPL Fleet Link"
-   ```
+### 无头 Linux / 服务器 CLI（`Node.js 24+`）
 
-2. **方式 B（固定直链 DMG）**：下载 [`OPL-Fleet-Link.dmg`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg) 与 [`OPL-Fleet-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg.sha256)，执行 `shasum -a 256 -c OPL-Fleet-Link.dmg.sha256` 校验 `OK` 后将 **`OPL Fleet Link.app`** 拖入 `/Applications`。
-
-### 方式二：Linux 无界面工作站 / 服务器命令行（`host/`）
-
-适用于已安装 Node.js 24+ 的 Linux 主机、GPU 服务器或自动化节点：
-
-```sh
+```bash
+git clone https://github.com/gaofeng21cn/opl-fleet-link.git
+cd opl-fleet-link
 npm ci --prefix host --ignore-scripts
 npm run build --prefix host
 
-# 查看本机已识别的 Codex / Claude Code / Antigravity 状态
 node host/dist/cli.js status --json
-
-# 前台运行，或安装为用户级开机自启服务（macOS LaunchAgent / Linux systemd --user）
 node host/dist/cli.js start
 node host/dist/cli.js service install
-
-# 生成 120 秒一次性配对二维码与安全指纹
 node host/dist/cli.js pair
 ```
 
-### 方式三：macOS 本地源码构建
+## 本地开发与验证
 
-```sh
+```bash
+# Node.js 多 Harness 宿主静态检查与单元测试
+npm ci --prefix host --ignore-scripts
+npm run check --prefix host
+npm test --prefix host
+
+# Swift 菜单栏与 Fleet Bridge 槽位单元测试
 swift test
-./Tests/sparkle-updater-contract.test.sh
+
+# 构建内置 Node 运行时的通用架构 OPL Fleet Link.app
 ./scripts/build-macos-app.sh --bundle-node auto
 ```
 
-## OPL Fleet Bridge 单图标自适应合体
+## 开源许可
 
-- **单装独立运行**：仅安装本应用时，系统菜单栏独立展示双环状态图标，内置 OPL 账号一键登录、120 秒配对二维码、分引擎独立开关与 Sparkle 2 自动更新。
-- **多组件自动合体**：当同机运行 [`OPL Fleet Host`](https://github.com/gaofeng21cn/opl-fleet-host)（权重 `100`）或 [`OPL Fleet Agent`](https://github.com/gaofeng21cn/opl-fleet-agent)（权重 `80`）时，`OPL Fleet Link`（权重 `60`）向 `~/.local/state/opl-fleet/bridge/slots/link.json`（权限 `0600`）持续输出脱敏连接态并自动隐藏重复顶栏图标，融入统一 **OPL Fleet Bridge** 面板的「连接与工作台」页签；高权重进程退出后 2–3 秒内自动恢复顶栏图标接管。
-
-## 安全边界与开源许可
-
-所有会话均在业务请求与文件分片传输前完成绑定电脑公钥的 `Noise_IK_25519_ChaChaPoly_SHA256` 端到端加密握手，模型密钥与工作区文件始终留在你的电脑本地。采用 [Apache-2.0](LICENSE) 许可证发布，第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+采用 [Apache-2.0](LICENSE) 许可证发布；上游致谢与第三方许可说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
