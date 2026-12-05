@@ -24,6 +24,9 @@ public final class MenuBarStore: ObservableObject {
     @Published public var isIconHidden: Bool
     @Published public var isOplAppInstalled = false
     @Published public private(set) var bridgeYieldedToLeader = false
+    @Published public private(set) var bridgeState: FleetBridgeState
+    @Published public var bridgeSelectedTab: FleetBridgeTab = .link
+    @Published public var fleetNotificationsEnabled: Bool
 
     private static let hiddenKey = "oplLinkMenuBarIconHidden"
     private let client: ControlSocketClient
@@ -31,6 +34,7 @@ public final class MenuBarStore: ObservableObject {
     private let fleetBridgeBus: FleetBridgeBus
     private var forceVisibleForPairing = false
     private var pollTask: Task<Void, Never>?
+    private var actionDrainTask: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
 
     public init(
@@ -42,6 +46,8 @@ public final class MenuBarStore: ObservableObject {
         self.autoStart = autoStart
         self.fleetBridgeBus = fleetBridgeBus
         self.isIconHidden = UserDefaults.standard.bool(forKey: Self.hiddenKey)
+        self.bridgeState = FleetBridgeElection.evaluate(selfSlot: .link, cooperationEnabled: true, slots: [:])
+        self.fleetNotificationsEnabled = FleetBridgeNotificationRouter.shared.notificationsEnabled
     }
 
     public var shouldInsertMenuBarItem: Bool {
@@ -53,6 +59,18 @@ public final class MenuBarStore: ObservableObject {
     public func start() {
         guard pollTask == nil else { return }
         isOplAppInstalled = HostProcessSupervisor.findInstalledOplApp() != nil
+        if autoStart {
+            syncFleetBridgeSlotAndElection()
+            actionDrainTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    guard let self else { return }
+                    if self.drainFleetBridgeActions() {
+                        self.syncFleetBridgeSlotAndElection()
+                    }
+                }
+            }
+        }
         pollTask = Task { [weak self] in
             guard let self else { return }
             if self.autoStart {
@@ -68,11 +86,27 @@ public final class MenuBarStore: ObservableObject {
     public func stop() {
         pollTask?.cancel()
         pollTask = nil
+        actionDrainTask?.cancel()
+        actionDrainTask = nil
         countdownTask?.cancel()
         countdownTask = nil
         if autoStart {
             fleetBridgeBus.removeSlot(.link)
         }
+    }
+
+    public func setFleetNotificationsEnabled(_ enabled: Bool) {
+        FleetBridgeNotificationRouter.shared.notificationsEnabled = enabled
+        fleetNotificationsEnabled = enabled
+    }
+
+    public func sendBridgeAction(_ command: FleetBridgeActionCommand) {
+        if command.targetSlot == .link {
+            applySingleBridgeAction(command)
+            syncFleetBridgeSlotAndElection()
+            return
+        }
+        try? fleetBridgeBus.enqueueAction(command)
     }
 
     public func showMenuBarIcon() {
@@ -140,48 +174,149 @@ public final class MenuBarStore: ObservableObject {
         }
     }
 
-    private func drainFleetBridgeActions() {
-        for cmd in fleetBridgeBus.drainActions(for: .link) {
-            switch cmd.action {
-            case "open_opl_app":
+    @discardableResult
+    private func drainFleetBridgeActions() -> Bool {
+        let cmds = fleetBridgeBus.drainActions(for: .link)
+        guard !cmds.isEmpty else { return false }
+        for cmd in cmds {
+            applySingleBridgeAction(cmd)
+        }
+        return true
+    }
+
+    private func applySingleBridgeAction(_ cmd: FleetBridgeActionCommand) {
+        switch cmd.action {
+        case "open_opl_app":
+            openOplApp()
+        case "toggle_opl_app_window":
+            let visible = status?.oplApp?.windowVisible == true
+            triggerOplAppAction(visible ? "hideWindow" : "showWindow")
+        case "new_opl_task":
+            if status?.oplApp?.connected == true {
+                triggerOplAppAction("newTask")
+            } else {
                 openOplApp()
-            case "toggle_opl_app_window":
-                let visible = status?.oplApp?.windowVisible == true
-                triggerOplAppAction(visible ? "hideWindow" : "showWindow")
-            case "new_opl_task":
-                if status?.oplApp?.connected == true {
-                    triggerOplAppAction("newTask")
-                } else {
-                    openOplApp()
-                }
-            case "set_remote_enabled":
-                let enabled = cmd.arguments["enabled"] == "true"
-                toggleRemote(enabled)
-            case "open_link_pairing":
-                forceVisibleForPairing = true
-                isIconHidden = false
-                UserDefaults.standard.set(false, forKey: Self.hiddenKey)
-                createPairing()
-            default:
-                break
             }
+        case "open_opl_runtime":
+            triggerOplAppAction("openRuntime")
+        case "open_opl_thread":
+            if let tid = cmd.arguments["thread_id"], !tid.isEmpty {
+                triggerOplAppAction("openThread", threadId: tid)
+            }
+        case "set_remote_enabled":
+            let enabled = cmd.arguments["enabled"] == "true"
+            toggleRemote(enabled)
+        case "reconnect_remote":
+            reconnectRemote()
+        case "create_pairing":
+            createPairing()
+        case "clear_pairing":
+            clearPairing()
+        case "open_link_pairing":
+            createPairing()
+        case "revoke_device":
+            if let did = cmd.arguments["device_id"], !did.isEmpty {
+                revokeDevice(did)
+            }
+        case "set_harnesses_enabled":
+            let enabled = cmd.arguments["enabled"] == "true"
+            let ids = (cmd.arguments["ids"] ?? "")
+                .split(separator: ",")
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if !ids.isEmpty {
+                toggleHarnesses(ids, enabled: enabled)
+            }
+        case "reuse_opl_account":
+            reuseOplAccount()
+        case "sign_in_account":
+            emailInput = cmd.arguments["email"] ?? ""
+            passwordInput = cmd.arguments["password"] ?? ""
+            pending2FAToken = nil
+            submitSignIn()
+        case "verify_2fa":
+            totpCodeInput = cmd.arguments["code"] ?? ""
+            submitSignIn()
+        case "cancel_sign_in":
+            resetSignInForm()
+        case "sign_out_account":
+            signOutAccount()
+        case "open_gateway_portal":
+            openGatewayPortal()
+        default:
+            break
         }
     }
 
     private func syncFleetBridgeSlotAndElection() {
-        let devices = status?.devices ?? []
-        let connectedCount = devices.filter(\.isConnected).count
+        let rawDevices = status?.devices ?? []
+        let connectedCount = rawDevices.filter(\.isConnected).count
         let rows = MenuBarStatusLogic.displayHarnesses(from: status?.harnesses ?? [])
         let onlineHarnesses = rows.filter { $0.isEnabled && $0.online }.count
 
+        let mappedPairing: LinkPairingSnapshot? = pairing.flatMap { p in
+            let snap = LinkPairingSnapshot(
+                pairingURL: p.pairingURL,
+                hostFingerprint: p.hostFingerprint,
+                expiresAtISO: p.expiresAt
+            )
+            return snap.secondsRemaining() > 0 ? snap : nil
+        }
+
+        let sortedDevices = rawDevices.sorted { a, b in
+            if a.isConnected != b.isConnected { return a.isConnected && !b.isConnected }
+            return a.lastSeenAt > b.lastSeenAt
+        }
+        let mappedDevices: [LinkPairedDeviceItem] = sortedDevices.map { dev in
+            LinkPairedDeviceItem(
+                deviceId: dev.id,
+                deviceName: dev.name,
+                platform: nil,
+                isConnected: dev.isConnected,
+                lastSeenLabel: Self.shortSeenLabel(dev.lastSeenAt)
+            )
+        }
+
+        let mappedHarnesses: [LinkHarnessItem] = rows.map { row in
+            LinkHarnessItem(
+                id: row.id,
+                harnessIds: row.harnessIDs,
+                name: row.name,
+                online: row.online,
+                isEnabled: row.isEnabled,
+                isReadOnly: row.isReadOnly,
+                statusLabel: row.statusLabel
+            )
+        }
+
+        let mappedThreads: [LinkWorkbenchThreadItem] = (status?.oplApp?.recentThreads ?? []).prefix(6).map { t in
+            LinkWorkbenchThreadItem(
+                id: t.id,
+                title: t.displayTitle,
+                isRunning: t.isRunning
+            )
+        }
+
         let linkPayload = FleetLinkSlotPayload(
             remoteEnabled: status?.remoteEnabled ?? false,
-            relayStatus: status?.relay.status ?? "stopped",
+            relayStatus: status?.relay.status ?? (isStartingHost ? "connecting" : "stopped"),
+            relayReasonCode: status?.relay.reasonCode,
+            computerName: computerName,
+            accountSignedIn: status?.account.signedIn ?? false,
+            accountEmail: status?.account.email,
+            oplCliAvailable: status?.account.oplCliAvailable ?? false,
+            pending2FA: pending2FAToken != nil,
+            isMutating: isMutating || isStartingHost,
+            lastError: errorMessage,
             connectedDevices: connectedCount,
-            pairedDevices: status?.pairedDevices ?? devices.count,
+            pairedDevices: status?.pairedDevices ?? rawDevices.count,
+            activePairing: mappedPairing,
+            devices: mappedDevices,
+            harnesses: mappedHarnesses,
             oplAppConnected: status?.oplApp?.connected ?? false,
             oplAppWindowVisible: status?.oplApp?.windowVisible ?? false,
             oplAppRunningCount: runningCount,
+            recentThreads: mappedThreads,
             onlineHarnesses: onlineHarnesses
         )
 
@@ -201,7 +336,19 @@ public final class MenuBarStore: ObservableObject {
             cooperationEnabled: cooperation,
             slots: activeSlots
         )
+        bridgeState = evaluated
         bridgeYieldedToLeader = !evaluated.shouldShowStatusItem
+    }
+
+    private static func shortSeenLabel(_ iso: String) -> String? {
+        let f1 = ISO8601DateFormatter()
+        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let d = f1.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return nil }
+        let delta = Date().timeIntervalSince(d)
+        if delta < 60 { return "刚刚活跃" }
+        if delta < 3600 { return "\(max(1, Int(delta / 60))) 分钟前" }
+        if delta < 86400 { return "\(Int(delta / 3600)) 小时前" }
+        return "\(Int(delta / 86400)) 天前"
     }
 
     private func sendHeartbeatOnly() async {
