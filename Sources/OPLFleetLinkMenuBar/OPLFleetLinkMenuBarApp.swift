@@ -19,6 +19,7 @@ struct LinkPopoverContainerView: View {
                 notificationsEnabled: store.fleetNotificationsEnabled,
                 onSendAction: { cmd in store.sendBridgeAction(cmd) },
                 onToggleCooperation: { enabled in store.toggleSingleIconCooperation(enabled) },
+                onSelectStripMode: { mode in store.setBridgeStripMode(mode) },
                 onToggleNotifications: { enabled in store.setFleetNotificationsEnabled(enabled) },
                 onRefresh: { Task { await store.refreshOnce(sendHeartbeat: true) } },
                 onQuit: { store.quitEverything() }
@@ -66,8 +67,9 @@ final class MenuBarAppDelegate: NSObject, NSApplicationDelegate {
 
         popover.behavior = .transient
         popover.animates = true
-        popover.contentViewController = NSHostingController(
-            rootView: LinkPopoverContainerView(store: store, updater: updater)
+        popover.contentViewController = OPLPopoverSizingHostingController(
+            rootView: LinkPopoverContainerView(store: store, updater: updater),
+            popover: popover
         )
 
         Publishers.CombineLatest4(
@@ -148,8 +150,15 @@ final class MenuBarAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        store?.showMenuBarIcon()
+        if let store, !store.shouldInsertMenuBarItem {
+            store.requestLeaderOpenPopover()
+            return true
+        }
         syncStatusItemAppearance()
+        if let button = statusItem?.button, !popover.isShown {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         return true
     }
 

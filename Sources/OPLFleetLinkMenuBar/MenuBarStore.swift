@@ -328,12 +328,13 @@ public final class MenuBarStore: ObservableObject {
             )
         )
 
-        let globalCoop = UserDefaults.standard.object(forKey: FleetBridgeElection.cooperationDefaultsKey) as? Bool ?? true
-        let cooperation = globalCoop && singleIconCooperation
+        let prefs = fleetBridgeBus.readPreferences()
+        let cooperation = prefs.cooperationEnabled
         let activeSlots = fleetBridgeBus.readActiveSlots()
         let evaluated = FleetBridgeElection.evaluate(
             selfSlot: .link,
             cooperationEnabled: cooperation,
+            stripMode: prefs.stripMode,
             slots: activeSlots
         )
         bridgeState = evaluated
@@ -425,14 +426,36 @@ public final class MenuBarStore: ObservableObject {
     }
 
     public func toggleSingleIconCooperation(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: FleetBridgeElection.cooperationDefaultsKey)
+        var prefs = fleetBridgeBus.readPreferences()
+        prefs.cooperationEnabled = enabled
+        try? fleetBridgeBus.writePreferences(prefs)
         if enabled {
             forceVisibleForPairing = false
         }
+        syncFleetBridgeSlotAndElection()
         mutate {
             try await self.client.setPreferences(singleIconCooperation: enabled)
             try? await self.client.sendMenuBarHeartbeat(singleIconCooperation: enabled, hidden: self.isIconHidden)
         }
+    }
+
+    public func setBridgeStripMode(_ mode: FleetBridgeStripMode) {
+        var prefs = fleetBridgeBus.readPreferences()
+        prefs.stripMode = mode
+        try? fleetBridgeBus.writePreferences(prefs)
+        syncFleetBridgeSlotAndElection()
+    }
+
+    public func requestLeaderOpenPopover() {
+        let target = bridgeState.leaderSlot
+        guard target != .link else { return }
+        try? fleetBridgeBus.enqueueAction(
+            FleetBridgeActionCommand(
+                targetSlot: target,
+                action: "open_bridge_popover",
+                arguments: ["tab": FleetBridgeTab.link.rawValue]
+            )
+        )
     }
 
     public func toggleLaunchAtLogin(_ enabled: Bool) {
