@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/
+node_modules/
+host/node_modules/
+host/dist/
+*.xcodeproj
+DerivedData/

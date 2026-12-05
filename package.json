@@ -1,0 +1,13 @@
+{
+  "name": "opl-fleet-link",
+  "version": "0.3.0",
+  "private": true,
+  "description": "OPL Fleet Link desktop remote host and menu bar app for macOS",
+  "scripts": {
+    "check": "npm run check --prefix host",
+    "test": "npm test --prefix host && swift test"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
