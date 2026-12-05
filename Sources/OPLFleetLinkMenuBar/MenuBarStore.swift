@@ -34,7 +34,7 @@ public final class MenuBarStore: ObservableObject {
     private let fleetBridgeBus: FleetBridgeBus
     private var forceVisibleForPairing = false
     private var pollTask: Task<Void, Never>?
-    private var actionDrainTask: Task<Void, Never>?
+    private var bridgeWatcher: FleetBridgeDirectoryWatcher?
     private var countdownTask: Task<Void, Never>?
 
     public init(
@@ -61,13 +61,12 @@ public final class MenuBarStore: ObservableObject {
         isOplAppInstalled = HostProcessSupervisor.findInstalledOplApp() != nil
         if autoStart {
             syncFleetBridgeSlotAndElection()
-            actionDrainTask = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 400_000_000)
-                    guard let self else { return }
-                    if self.drainFleetBridgeActions() {
-                        self.syncFleetBridgeSlotAndElection()
-                    }
+            bridgeWatcher = FleetBridgeDirectoryWatcher(bus: fleetBridgeBus) { [weak self] in
+                guard let self else { return }
+                if self.drainFleetBridgeActions() {
+                    self.syncFleetBridgeSlotAndElection()
+                } else {
+                    self.updateFleetBridgeElection()
                 }
             }
         }
@@ -86,8 +85,8 @@ public final class MenuBarStore: ObservableObject {
     public func stop() {
         pollTask?.cancel()
         pollTask = nil
-        actionDrainTask?.cancel()
-        actionDrainTask = nil
+        bridgeWatcher?.stop()
+        bridgeWatcher = nil
         countdownTask?.cancel()
         countdownTask = nil
         if autoStart {
@@ -186,6 +185,8 @@ public final class MenuBarStore: ObservableObject {
 
     private func applySingleBridgeAction(_ cmd: FleetBridgeActionCommand) {
         switch cmd.action {
+        case "refresh":
+            Task { await refreshOnce() }
         case "open_opl_app":
             openOplApp()
         case "toggle_opl_app_window":
@@ -328,6 +329,10 @@ public final class MenuBarStore: ObservableObject {
             )
         )
 
+        updateFleetBridgeElection()
+    }
+
+    private func updateFleetBridgeElection() {
         let prefs = fleetBridgeBus.readPreferences()
         let cooperation = prefs.cooperationEnabled
         let activeSlots = fleetBridgeBus.readActiveSlots()
@@ -337,8 +342,9 @@ public final class MenuBarStore: ObservableObject {
             stripMode: prefs.stripMode,
             slots: activeSlots
         )
-        bridgeState = evaluated
-        bridgeYieldedToLeader = !evaluated.shouldShowStatusItem
+        if bridgeState != evaluated { bridgeState = evaluated }
+        let yielded = !evaluated.shouldShowStatusItem
+        if bridgeYieldedToLeader != yielded { bridgeYieldedToLeader = yielded }
     }
 
     private static func shortSeenLabel(_ iso: String) -> String? {

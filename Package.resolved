@@ -1,23 +1,23 @@
 {
-  "pins": [
+  "pins" : [
     {
-      "identity": "opl-menubar-kit",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/gaofeng21cn/opl-menubar-kit",
-      "state": {
-        "revision": "e3d602a8a34fb12cab4fa71a6e5ed1d3f15ae5ff",
-        "version": "0.6.0"
+      "identity" : "opl-menubar-kit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/gaofeng21cn/opl-menubar-kit",
+      "state" : {
+        "revision" : "208fdfaa2165009e5790ecd8b47dfab5d347487b",
+        "version" : "0.7.0"
       }
     },
     {
-      "identity": "sparkle",
-      "kind": "remoteSourceControl",
-      "location": "https://github.com/sparkle-project/Sparkle",
-      "state": {
-        "revision": "ab7d71291238df6e0492143b120c9b696a35f603",
-        "version": "2.10.1"
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
+        "version" : "2.10.1"
       }
     }
   ],
-  "version": 2
+  "version" : 2
 }

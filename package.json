@@ -1,6 +1,6 @@
 {
   "name": "opl-fleet-link",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "private": true,
   "description": "OPL Fleet Link desktop remote host and menu bar app for macOS",
   "scripts": {
