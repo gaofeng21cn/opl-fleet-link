@@ -33,17 +33,11 @@
 
 - **`v0.3.0+` Desktop Companion Channel (`OPL Fleet Link.app`)**:
   - Fixed direct DMG: `https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg` (checksum: `https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg.sha256`)
-  - Once Apple signing & notarization credentials finish provisioning on this newly split repository, the Homebrew Tap Cask cuts over from `opl-link` to `opl-fleet-link`.
+  - Homebrew Tap Cask (`opl-fleet-link`, migrated from `opl-link`): `brew tap gaofeng21cn/one-person-lab && brew install --cask opl-fleet-link` (activates as soon as the initial `v0.3.0` signed DMG publishes below).
 - **Immediate Install Today (Transitional `v0.2.5` Signed Universal Build)**:
   Until `v0.3.0` publishes its first notarized DMG on `opl-fleet-link`, install the live notarized `v0.2.5` universal companion (sharing the same `com.onepersonlab.link-host` LaunchAgent and Noise pairing store):
 
-  ```sh
-  brew tap gaofeng21cn/one-person-lab
-  brew install --cask opl-link
-  open -a "OPL Link"
-  ```
-
-  Or download [`OPL-Link.dmg` (`v0.2.5`)](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg) and [`OPL-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg.sha256), verify with `shasum -a 256 -c OPL-Link.dmg.sha256`, and drag the app into `/Applications`.
+  Download [`OPL-Link.dmg` (`v0.2.5`)](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg) and [`OPL-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg.sha256), verify with `shasum -a 256 -c OPL-Link.dmg.sha256`, and drag the app into `/Applications`.
 
 ### Option 2: Headless Linux / Server CLI (`host/`)
 

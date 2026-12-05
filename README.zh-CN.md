@@ -33,17 +33,11 @@
 
 - **`v0.3.0+` 电脑端独立渠道（`OPL Fleet Link.app`）**：
   - 固定下载直链：`https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg`（校验文件：`https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg.sha256`）
-  - 待本新拆仓库完成 Apple Developer ID 与公证密钥配置并发布首个 `v0.3.0` Release 后，Homebrew Tap 将同步切换至 `opl-fleet-link`。
+  - Homebrew Tap Cask（`opl-fleet-link`，已由 `opl-link` 迁移）：`brew tap gaofeng21cn/one-person-lab && brew install --cask opl-fleet-link`（待下方 `v0.3.0` 首个签名 DMG 发布后即刻生效）。
 - **当前立即可用的签名公证正式版（`v0.2.5` 平滑兼容包）**：
   在 `v0.3.0` 首个公证 DMG 发布前，macOS 用户可直接使用已公证的 `v0.2.5` 通用安装包（共用相同的 `com.onepersonlab.link-host` 服务标识与配对密钥目录，后续平滑升级无需重新配对）：
 
-  ```sh
-  brew tap gaofeng21cn/one-person-lab
-  brew install --cask opl-link
-  open -a "OPL Link"
-  ```
-
-  或下载 [`OPL-Link.dmg`（`v0.2.5`）](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg) 与 [`OPL-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg.sha256)，执行 `shasum -a 256 -c OPL-Link.dmg.sha256` 校验 `OK` 后拖入 `/Applications`。
+  直接下载 [`OPL-Link.dmg`（`v0.2.5`）](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg) 与 [`OPL-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg.sha256)，执行 `shasum -a 256 -c OPL-Link.dmg.sha256` 校验 `OK` 后拖入 `/Applications`。
 
 ### 方式二：Linux 无界面工作站 / 服务器命令行（`host/`）
 
