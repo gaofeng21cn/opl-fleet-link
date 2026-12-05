@@ -29,15 +29,17 @@
 
 ### Option 1: macOS Menu Bar Companion (Recommended)
 
-`OPL Fleet Link.app` is a universal (`arm64` + `x86_64`) macOS 13.5+ menu bar app that embeds the Node.js 24 runtime, manages the `com.onepersonlab.link-host` LaunchAgent, and participates in `OPLFleetBridgeKit` single-icon leader election:
+`OPL Fleet Link.app` is a signed and notarized universal (`arm64` + `x86_64`) macOS 13.5+ menu bar app that embeds the Node.js 24 runtime, manages the `com.onepersonlab.link-host` LaunchAgent, and participates in `OPLFleetBridgeKit` single-icon leader election:
 
-- **`v0.3.0+` Desktop Companion Channel (`OPL Fleet Link.app`)**:
-  - Fixed direct DMG: `https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg` (checksum: `https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg.sha256`)
-  - Homebrew Tap Cask (`opl-fleet-link`, migrated from `opl-link`): `brew tap gaofeng21cn/one-person-lab && brew install --cask opl-fleet-link` (activates as soon as the initial `v0.3.0` signed DMG publishes below).
-- **Immediate Install Today (Transitional `v0.2.5` Signed Universal Build)**:
-  Until `v0.3.0` publishes its first notarized DMG on `opl-fleet-link`, install the live notarized `v0.2.5` universal companion (sharing the same `com.onepersonlab.link-host` LaunchAgent and Noise pairing store):
+1. **Option A (Homebrew, recommended)**:
 
-  Download [`OPL-Link.dmg` (`v0.2.5`)](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg) and [`OPL-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-link/releases/download/v0.2.5/OPL-Link.dmg.sha256), verify with `shasum -a 256 -c OPL-Link.dmg.sha256`, and drag the app into `/Applications`.
+   ```sh
+   brew tap gaofeng21cn/one-person-lab
+   brew install --cask opl-fleet-link
+   open -a "OPL Fleet Link"
+   ```
+
+2. **Option B (fixed direct DMG)**: download [`OPL-Fleet-Link.dmg`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg) and [`OPL-Fleet-Link.dmg.sha256`](https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/OPL-Fleet-Link.dmg.sha256), verify with `shasum -a 256 -c OPL-Fleet-Link.dmg.sha256`, and drag **`OPL Fleet Link.app`** into `/Applications`.
 
 ### Option 2: Headless Linux / Server CLI (`host/`)
 
