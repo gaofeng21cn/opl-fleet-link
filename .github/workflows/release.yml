@@ -48,6 +48,7 @@ jobs:
       volume_name: "OPL Fleet Link"
       bundle_id: io.github.gaofeng21cn.opl-fleet-link
       display_name: "OPL Fleet Link"
+      brew_cask: opl-fleet-link
       expected_team_id: SVVC4TA784
       signing_identity: "Developer ID Application: FENG GAO (SVVC4TA784)"
       expected_feed_url: "https://github.com/gaofeng21cn/opl-fleet-link/releases/latest/download/appcast.xml"
@@ -96,14 +97,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes_file="release-assets/release-notes.md"
+          if [ ! -s "$notes_file" ]; then
+            notes_file="$RUNNER_TEMP/release-notes.md"
+            printf '## 更新亮点\n\n- 例行版本更新与签名公证产物同步。\n' > "$notes_file"
+          fi
           gh release create "$GITHUB_REF_NAME" \
             release-assets/OPL-Fleet-Link.dmg \
             release-assets/OPL-Fleet-Link.dmg.sha256 \
             release-assets/appcast.xml \
             --repo "$GITHUB_REPOSITORY" \
             --title "OPL Fleet Link $GITHUB_REF_NAME" \
-            --notes 'Signed and notarized universal macOS installer with Ed25519-verified Sparkle updates.' \
+            --notes-file "$notes_file" \
             --verify-tag
+      - name: Notify Homebrew Tap Cask Sync
+        uses: gaofeng21cn/opl-release/.github/actions/notify-homebrew-tap@v1
+        with:
+          target: opl-fleet-link
+          release_tag: ${{ github.ref_name }}
+          dispatch_token: ${{ secrets.OPL_HOMEBREW_TAP_TOKEN }}
 
   readback:
     name: Read back public Release assets
